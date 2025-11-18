@@ -2,9 +2,11 @@
 
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import useAuthStore from '@/store/authStore';
 import { Bold, Italic, List, ListOrdered, Quote, Undo, Redo } from 'lucide-react';
+import { debounce } from 'lodash';
+import { sanitizeHtml } from '@/lib/sanitizer';
 
 const MenuBar = ({ editor }) => {
   if (!editor) return null;
@@ -65,6 +67,44 @@ export default function TiptapEditor({ contentId, initialContent = '', onUpdate 
   const { user } = useAuthStore();
   const [isSaving, setIsSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  const handleContentUpdate = async (content) => {
+    setIsSaving(true);
+    setHasUnsavedChanges(false);
+    try {
+      const token = localStorage.getItem('token');
+      const sanitized = sanitizeHtml(content);
+
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/content/node/${contentId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ content: sanitized }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to save content');
+      }
+
+      setLastSaved(new Date());
+      onUpdate?.(sanitized);
+    } catch (error) {
+      console.error('Error saving content:', error);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Debounced save function - waits 1.5 seconds after user stops typing
+  const debouncedSave = useCallback(
+    debounce((content) => {
+      handleContentUpdate(content);
+    }, 1500),
+    [contentId]
+  );
 
   const editor = useEditor({
     extensions: [StarterKit],
@@ -76,35 +116,10 @@ export default function TiptapEditor({ contentId, initialContent = '', onUpdate 
     },
     onUpdate: ({ editor }) => {
       const content = editor.getHTML();
-      handleContentUpdate(content);
+      setHasUnsavedChanges(true);
+      debouncedSave(content);
     },
   });
-
-  const handleContentUpdate = async (content) => {
-    setIsSaving(true);
-    try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/content/node/${contentId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({ content }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to save content');
-      }
-
-      setLastSaved(new Date());
-      onUpdate?.(content);
-    } catch (error) {
-      console.error('Error saving content:', error);
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   useEffect(() => {
     if (editor && initialContent) {
@@ -134,9 +149,16 @@ export default function TiptapEditor({ contentId, initialContent = '', onUpdate 
         </div>
         <div className="flex items-center space-x-2">
           {isSaving ? (
-            <span className="text-sm text-gray-600">Saving...</span>
+            <span className="text-sm text-gray-600 flex items-center">
+              <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-gray-600 mr-2"></div>
+              Saving...
+            </span>
+          ) : hasUnsavedChanges ? (
+            <span className="text-sm text-yellow-600">Unsaved changes...</span>
           ) : (
-            <span className="text-sm text-green-600">Saved</span>
+            <span className="text-sm text-green-600 flex items-center">
+              <span className="mr-1">✓</span> Saved
+            </span>
           )}
         </div>
       </div>
