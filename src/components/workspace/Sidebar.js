@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Plus, Users, FileText } from 'lucide-react'
+import { Plus, Users, FileText, Activity, CheckCircle, LayoutTemplate } from 'lucide-react'
 import useTeamStore from '@/store/teamStore'
 
 export default function Sidebar() {
@@ -44,11 +44,53 @@ export default function Sidebar() {
                     <span>Documents</span>
                   </div>
                 </Link>
-                
+
                 <Link
-                  href={`/workspace/${team.id}/members`}
+                  href={`/workspace/${team.id}/templates`}
                   className={`block px-4 py-2 text-sm rounded-md ${
-                    pathname === `/workspace/${team.id}/members`
+                    pathname === `/workspace/${team.id}/templates`
+                      ? 'bg-gray-200 text-gray-900'
+                      : 'text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <LayoutTemplate className="h-4 w-4" />
+                    <span>Templates</span>
+                  </div>
+                </Link>
+
+                <Link
+                  href={`/workspace/${team.id}/activity`}
+                  className={`block px-4 py-2 text-sm rounded-md ${
+                    pathname === `/workspace/${team.id}/activity`
+                      ? 'bg-gray-200 text-gray-900'
+                      : 'text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <Activity className="h-4 w-4" />
+                    <span>Activity</span>
+                  </div>
+                </Link>
+
+                <Link
+                  href={`/workspace/${team.id}/approvals`}
+                  className={`block px-4 py-2 text-sm rounded-md ${
+                    pathname === `/workspace/${team.id}/approvals`
+                      ? 'bg-gray-200 text-gray-900'
+                      : 'text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <CheckCircle className="h-4 w-4" />
+                    <span>Approvals</span>
+                  </div>
+                </Link>
+
+                <Link
+                  href={`/workspace/${team.id}/manage`}
+                  className={`block px-4 py-2 text-sm rounded-md ${
+                    pathname === `/workspace/${team.id}/manage`
                       ? 'bg-gray-200 text-gray-900'
                       : 'text-gray-600 hover:bg-gray-200'
                   }`}

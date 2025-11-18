@@ -4,9 +4,13 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import TiptapEditor from '@/components/editor/TiptapEditor';
 import FileTree from '@/components/editor/FileTree';
-import { FileText, Save, Users, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import ContentLock from '@/components/editor/ContentLock';
+import CommentThread from '@/components/comments/CommentThread';
+import ExportButtons from '@/components/export/ExportButtons';
+import { FileText, Save, Users, ChevronLeft, ChevronRight, ExternalLink, MessageSquare } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useAuthStore from '@/store/authStore';
+import { socketService } from '@/lib/socket';
 
 export default function EditContentPage() {
   const params = useParams();
@@ -17,11 +21,25 @@ export default function EditContentPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState(null);
   const [showSidebar, setShowSidebar] = useState(true);
+  const [showComments, setShowComments] = useState(false);
+  const [isContentLocked, setIsContentLocked] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!token || !params.contentId) return;
     fetchContent();
+
+    // Join document room for real-time collaboration
+    if (params.contentId) {
+      socketService.joinDocument(params.contentId);
+    }
+
+    return () => {
+      // Leave document room on unmount
+      if (params.contentId) {
+        socketService.leaveDocument(params.contentId);
+      }
+    };
   }, [params.contentId, token]);
 
   const fetchContent = async () => {
@@ -43,11 +61,9 @@ export default function EditContentPage() {
       }
 
       const data = await response.json();
-      console.log('Content data:', data);
       setContent(data.content);
 
     } catch (error) {
-      console.error('Error fetching content:', error);
       setError(error.message);
       toast.error(error.message);
     } finally {
@@ -82,7 +98,6 @@ export default function EditContentPage() {
       setLastSaved(new Date());
       toast.success('Content saved');
     } catch (error) {
-      console.error('Save error:', error);
       toast.error(error.message || 'Failed to save content');
     } finally {
       setIsSaving(false);
@@ -170,7 +185,29 @@ export default function EditContentPage() {
                 </div>
               </div>
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-3">
+              <ContentLock
+                nodeId={content?.tree?.id || params.contentId}
+                onLockChange={setIsContentLocked}
+              />
+
+              <ExportButtons
+                contentId={params.contentId}
+                contentTitle={content?.title}
+              />
+
+              <button
+                onClick={() => setShowComments(!showComments)}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg ${
+                  showComments
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                <MessageSquare className="h-4 w-4" />
+                Comments
+              </button>
+
               {isSaving ? (
                 <span className="text-sm text-gray-500 flex items-center">
                   <Save className="h-4 w-4 animate-spin mr-2" />
@@ -187,12 +224,25 @@ export default function EditContentPage() {
         </div>
 
         <div className="flex-1 overflow-y-auto bg-gray-50">
-          <div className="max-w-4xl mx-auto py-8 px-4">
-            <TiptapEditor
-              contentId={params.contentId}
-              initialContent={content?.content || content?.meta?.description || ''}
-              onUpdate={handleUpdate}
-            />
+          <div className={`${showComments ? 'grid grid-cols-2 gap-6' : ''} max-w-7xl mx-auto py-8 px-4`}>
+            <div className={showComments ? '' : 'max-w-4xl mx-auto w-full'}>
+              {isContentLocked && (
+                <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800">
+                  ⚠️ Content is locked by another user. Editing is disabled.
+                </div>
+              )}
+              <TiptapEditor
+                contentId={content?.tree?.id || params.contentId}
+                initialContent={content?.content || content?.meta?.description || ''}
+                onUpdate={handleUpdate}
+              />
+            </div>
+
+            {showComments && (
+              <div className="overflow-y-auto">
+                <CommentThread nodeId={content?.tree?.id || params.contentId} />
+              </div>
+            )}
           </div>
         </div>
       </div>

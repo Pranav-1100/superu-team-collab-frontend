@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { socketService } from '@/lib/socket';
 
 const useAuthStore = create(
   persist(
@@ -44,7 +45,6 @@ const useAuthStore = create(
           get().setToken(data.token);
           return data.token;
         } catch (error) {
-          console.error('Token refresh failed:', error);
           get().logout();
           throw error;
         }
@@ -87,16 +87,22 @@ const useAuthStore = create(
           };
 
           const data = await makeRequest(get().token);
-          set({ 
+          set({
             user: data.user,
             teams: data.teams,
             pendingInvitations: data.pending_invitations,
             recentActivity: data.recent_activity,
             isAuthenticated: true
           });
+
+          // Connect socket after user info is fetched
+          const token = get().token;
+          if (token && data.user?.id) {
+            socketService.connect(token, data.user.id);
+          }
+
           return data;
         } catch (error) {
-          console.error('Error fetching user info:', error);
           throw error;
         }
       },
@@ -192,7 +198,6 @@ const useAuthStore = create(
 
           return await makeRequest(get().token);
         } catch (error) {
-          console.error('Authenticated request failed:', error);
           throw error;
         }
       },
@@ -200,6 +205,7 @@ const useAuthStore = create(
       logout: () => {
         localStorage.removeItem('token');
         document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+        socketService.disconnect();
         set({
           token: null,
           user: null,

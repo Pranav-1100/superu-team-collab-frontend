@@ -64,13 +64,11 @@ class SocketService {
   setupEventListeners() {
     // Connection events
     this.socket.on('connect', () => {
-      console.log('Socket connected');
       this.reconnectAttempts = 0;
       eventBus.emit('socket_connected', { connected: true });
     });
 
     this.socket.on('disconnect', (reason) => {
-      console.log('Socket disconnected:', reason);
       eventBus.emit('socket_disconnected', { reason });
     });
 
